@@ -1,0 +1,33 @@
+GITHUB PE UPLOAD KARNE KE STEPS
+
+Upload se pehle:
+- README.md mein <YOUR NAME> ki jagah apna naam likho
+- Project laptop pe run karke dekh lo, aur "mvn test" bhi chala lo
+- HOW_IT_WORKS.md padh lo (interview ke liye)
+- Apni asli .env file ya password kabhi upload mat karna (.gitignore ismein .env ko rokta hai)
+- 2-3 screenshots banake README mein laga do
+
+Tarika 1: Browser se (aasan)
+1. github.com pe login -> upar "+" -> New repository
+2. Name: student-management-system, Public rakho, Create repository
+3. "uploading an existing file" -> project folder ke ANDAR ki saari files/folders drag karo (zip pehle extract karo)
+4. Commit changes
+
+Tarika 2: Git se (chhote commits, better)
+  cd student-management-system
+  git init
+  git add pom.xml src/main/java/com/example/sms/model src/main/java/com/example/sms/repository
+  git commit -m "Add entities and repositories"
+  git add src/main/java/com/example/sms/service src/main/java/com/example/sms/dto src/main/java/com/example/sms/util
+  git commit -m "Add services, DTOs and grade calculator"
+  git add src/main/java/com/example/sms/security src/main/java/com/example/sms/config src/main/java/com/example/sms/exception
+  git commit -m "Add JWT security and global exception handling"
+  git add src/main/java/com/example/sms/controller src/main/resources
+  git commit -m "Add REST controllers and web UI"
+  git add src/test
+  git commit -m "Add unit tests"
+  git add .
+  git commit -m "Add README, SQL schema, Docker files"
+  git branch -M main
+  git remote add origin https://github.com/<your-username>/student-management-system.git
+  git push -u origin main

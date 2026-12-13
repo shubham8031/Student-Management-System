@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Management System</title>
+<style>
+  :root {
+    --bg: #f5f7f6; --surface: #ffffff; --ink: #1d2b27; --muted: #5d6b66;
+    --line: #d9e0dd; --brand: #1f6f5c; --brand-dark: #17574a; --danger: #b3261e; --warn: #9a5b00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.5; }
+  header { background: var(--brand); color: #fff; padding: 14px 24px; display: flex; align-items: center;
+           justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+  header .who { font-size: .9rem; display: flex; align-items: center; gap: 10px; }
+  nav { background: #fff; border-bottom: 1px solid var(--line); padding: 0 16px; display: flex; gap: 4px; overflow-x: auto; }
+  nav button { background: none; color: var(--muted); border: none; border-bottom: 3px solid transparent;
+               border-radius: 0; padding: 12px 14px; white-space: nowrap; }
+  nav button:hover { background: #f1f5f3; color: var(--ink); }
+  nav button.active { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
+  main { max-width: 1100px; margin: 22px auto; padding: 0 16px; display: grid; gap: 18px; }
+  section, .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  h2 { margin: 0 0 12px; font-size: 1.05rem; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px;
+                  font: inherit; background: #fff; color: var(--ink); }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--brand);
+           background: var(--brand); color: #fff; cursor: pointer; }
+  button:hover { background: var(--brand-dark); }
+  button.ghost { background: #fff; color: var(--brand); }
+  button.ghost:hover { background: #eef4f2; }
+  button.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+  button.danger:hover { background: #fbeceb; }
+  button.small { padding: 3px 9px; font-size: .85rem; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; }
+  .two { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; align-items: start; }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; }
+  td .btns { display: flex; gap: 6px; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .8rem; background: #e6f3ee; color: var(--brand-dark); }
+  .badge.low { background: #fdf0d9; color: var(--warn); }
+  .pager { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .checks { display: grid; gap: 6px; margin-top: 12px; }
+  .checks label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: .95rem; }
+  .checks input { width: auto; }
+  .login { max-width: 360px; margin: 60px auto; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 16px; border-radius: 6px;
+           font-size: .92rem; display: none; max-width: 90vw; z-index: 10; }
+  .toast.ok { display: block; background: #17574a; color: #fff; }
+  .toast.err { display: block; background: #b3261e; color: #fff; }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 6px 0 30px; }
+  footer a { color: var(--brand); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Student Management System</h1>
+  <div class="who" id="who" hidden></div>
+</header>
+<nav id="nav" hidden></nav>
+<main id="content"></main>
+<footer>API docs: <a href="/swagger-ui/index.html">Swagger UI</a></footer>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+// ---------- tiny helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+
+// el('div', {class:'x', onclick: fn}, child, 'text', [more children])  -> builds DOM safely (no innerHTML)
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (['value', 'checked', 'disabled', 'selected'].includes(k)) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => e.append(c instanceof Node ? c : document.createTextNode(c ?? '')));
+  return e;
+}
+const section = (title, ...kids) => el('section', {}, el('h2', {}, title), ...kids);
+const field = (label, input) => el('div', {}, el('label', {}, label), input);
+const options = (placeholder, items, valueOf, textOf) =>
+  [el('option', { value: '' }, placeholder), ...items.map(i => el('option', { value: valueOf(i) }, textOf(i)))];
+
+function tbl(headers, rows, empty = 'Nothing here yet.') {
+  if (!rows.length) return el('p', { class: 'muted' }, empty);
+  return el('div', { class: 'tablewrap' }, el('table', {},
+    el('thead', {}, el('tr', {}, headers.map(h => el('th', {}, h)))),
+    el('tbody', {}, rows.map(r => el('tr', {}, r.map(c => el('td', {}, c)))))));
+}
+
+let toastTimer;
+function toast(msg, ok = true) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast ' + (ok ? 'ok' : 'err');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = 'toast'; }, 4500);
+}
+// Wrap an action so any error becomes a message instead of a crash
+const run = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, false); } };
+
+// ---------- state + API ----------
+const state = {
+  token: sessionStorage.getItem('sms_token'),
+  me: JSON.parse(sessionStorage.getItem('sms_me') || 'null'),
+  tab: null
+};
+
+async function api(url, method = 'GET', body) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.token) headers.Authorization = 'Bearer ' + state.token;
+  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && state.token) { logout(); throw new Error('Session expired. Please log in again.'); }
+  if (!res.ok) throw new Error(data.errors ? Object.values(data.errors).join(', ') : (data.message || 'Request failed'));
+  return data;
+}
+
+function logout() {
+  state.token = null; state.me = null;
+  sessionStorage.clear();
+  start();
+}
+
+// ---------- login ----------
+function renderLogin() {
+  $('#nav').hidden = true; $('#who').hidden = true;
+  const user = el('input', { autocomplete: 'username' });
+  const pass = el('input', { type: 'password', autocomplete: 'current-password' });
+  const form = el('form', { class: 'card login', onsubmit: run(async ev => {
+    ev.preventDefault();
+    const r = await api('/api/auth/login', 'POST', { username: user.value, password: pass.value });
+    state.token = r.token; state.me = r;
+    sessionStorage.setItem('sms_token', r.token); sessionStorage.setItem('sms_me', JSON.stringify(r));
+    start();
+  }) },
+    el('h2', {}, 'Log in'),
+    field('Username', user), field('Password', pass),
+    el('div', { class: 'row' }, el('button', { type: 'submit' }, 'Log in')),
+    el('p', { class: 'muted' }, 'Admins manage everything. Students see only their own marks and attendance.'));
+  $('#content').replaceChildren(form);
+}
+
+// ---------- shared report views ----------
+function marksReport(r, onDelete) {
+  const rows = r.marks.map(m => [m.subjectName, m.subjectCode, `${m.marksObtained} / ${m.maxMarks}`,
+    m.percentage + '%', m.grade,
+    onDelete ? el('button', { class: 'danger small', onclick: run(() => onDelete(m)) }, 'Delete') : '']);
+  return el('div', {},
+    el('p', {}, el('strong', {}, r.studentName + ': '),
+      `${r.totalObtained} / ${r.totalMax} marks, ${r.percentage}%, grade ${r.grade}`),
+    tbl(['Subject', 'Code', 'Marks', 'Percentage', 'Grade', onDelete ? 'Action' : ''], rows, 'No marks entered yet.'));
+}
+
+function attendanceReport(r) {
+  return el('div', {},
+    el('p', {}, el('strong', {}, r.studentName + ': '),
+      `${r.attended} of ${r.totalClasses} classes attended (${r.overallPercentage}%) `,
+      r.low ? el('span', { class: 'badge low' }, 'Low attendance') : el('span', { class: 'badge' }, 'OK')),
+    tbl(['Subject', 'Classes', 'Attended', 'Percentage'],
+      r.subjects.map(s => [s.subjectName, s.totalClasses, s.attended, s.percentage.toFixed(2) + '%']),
+      'No attendance recorded yet.'));
+}
+
+// ---------- ADMIN: students ----------
+async function renderStudents(root) {
+  const courses = await api('/api/courses');
+  const st = { page: 0, size: 8, search: '', sortBy: 'id', direction: 'asc' };
+  let editId = null;
+
+  const f = { name: el('input'), email: el('input', { type: 'email' }), phone: el('input', { inputmode: 'numeric' }),
+              year: el('input', { type: 'number', min: 1, max: 6 }),
+              course: el('select', {}, options('Select course', courses, c => c.id, c => c.name)) };
+  const title = el('h2', {}, 'Add student');
+  const saveBtn = el('button', { type: 'submit' }, 'Save student');
+  const cancelBtn = el('button', { type: 'button', class: 'ghost', hidden: '', onclick: () => resetForm() }, 'Cancel edit');
+
+  function resetForm() {
+    editId = null; Object.values(f).forEach(i => { i.value = ''; });
+    title.textContent = 'Add student'; saveBtn.textContent = 'Save student'; cancelBtn.hidden = true;
+  }
+
+  const form = el('form', { class: 'card', novalidate: '', onsubmit: run(async ev => {
+    ev.preventDefault();
+    const body = { name: f.name.value, email: f.email.value, phone: f.phone.value.trim() || null,
+                   year: f.year.value ? Number(f.year.value) : null, courseId: f.course.value ? Number(f.course.value) : null };
+    await api(editId ? `/api/students/${editId}` : '/api/students', editId ? 'PUT' : 'POST', body);
+    toast(editId ? 'Student updated' : 'Student added');
+    resetForm(); await load();
+  }) }, title,
+    el('div', { class: 'grid' }, field('Name', f.name), field('Email', f.email), field('Phone (10 digits, optional)', f.phone),
+      field('Year (1 to 6)', f.year), field('Course', f.course)),
+    el('div', { class: 'row' }, saveBtn, cancelBtn));
+
+  const searchBox = el('input', { placeholder: 'Search by name', 'aria-label': 'Search by name' });
+  let timer;
+  searchBox.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { st.search = searchBox.value.trim(); st.page = 0; run(load)(); }, 250); });
+  const sortSel = el('select', { 'aria-label': 'Sort by', onchange: ev => { st.sortBy = ev.target.value; st.page = 0; run(load)(); } },
+    ...[['id', 'Sort: newest first'], ['name', 'Sort: name'], ['email', 'Sort: email'], ['year', 'Sort: year']].map(([v, t]) => el('option', { value: v }, t)));
+  const dirSel = el('select', { 'aria-label': 'Direction', onchange: ev => { st.direction = ev.target.value; run(load)(); } },
+    el('option', { value: 'asc' }, 'Ascending'), el('option', { value: 'desc' }, 'Descending'));
+
+  const listBox = el('div'); const pager = el('div', { class: 'pager' });
+
+  async function load() {
+    const q = new URLSearchParams({ page: st.page, size: st.size, sortBy: st.sortBy, direction: st.direction });
+    if (st.search) q.set('search', st.search);
+    const r = await api('/api/students?' + q);
+    listBox.replaceChildren(tbl(['ID', 'Name', 'Email', 'Phone', 'Year', 'Course', 'Actions'],
+      r.content.map(s => [s.id, s.name, s.email, s.phone || '-', s.year, s.courseName, el('div', { class: 'btns' },
+        el('button', { class: 'ghost small', onclick: () => {
+          editId = s.id; f.name.value = s.name; f.email.value = s.email; f.phone.value = s.phone || '';
+          f.year.value = s.year; f.course.value = s.courseId;
+          title.textContent = 'Edit student'; saveBtn.textContent = 'Update student'; cancelBtn.hidden = false;
+          window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Edit'),
+        el('button', { class: 'ghost small', onclick: run(async () => {
+          const username = prompt('Username for ' + s.name + ' (min 3 characters)'); if (!username) return;
+          const password = prompt('Password (min 6 characters)'); if (!password) return;
+          await api('/api/auth/users', 'POST', { studentId: s.id, username, password });
+          toast('Login created for ' + s.name); }) }, 'Create login'),
+        el('button', { class: 'danger small', onclick: run(async () => {
+          if (!confirm('Delete ' + s.name + '? Their marks and attendance will be deleted too.')) return;
+          await api('/api/students/' + s.id, 'DELETE'); toast('Student deleted'); await load(); }) }, 'Delete'))]),
+      'No students found.'));
+    pager.replaceChildren(
+      el('button', { class: 'ghost small', disabled: r.page === 0, onclick: () => { st.page--; run(load)(); } }, 'Previous'),
+      el('span', { class: 'muted' }, `Page ${r.totalPages === 0 ? 0 : r.page + 1} of ${r.totalPages} (${r.totalElements} students)`),
+      el('button', { class: 'ghost small', disabled: r.page + 1 >= r.totalPages, onclick: () => { st.page++; run(load)(); } }, 'Next'));
+  }
+
+  root.append(form, section('Students', el('div', { class: 'grid' }, searchBox, sortSel, dirSel), listBox, pager));
+  await load();
+}
+
+// ---------- ADMIN: courses and subjects ----------
+async function renderCourses(root) {
+  const [courses, teachers, stats, subjects] = await Promise.all([
+    api('/api/courses'), api('/api/teachers'), api('/api/courses/stats'), api('/api/subjects')]);
+
+  const courseName = el('input', { placeholder: 'e.g. B.Tech ECE', 'aria-label': 'Course name' });
+  const sName = el('input'), sCode = el('input'),
+        sCourse = el('select', {}, options('Select course', courses, c => c.id, c => c.name)),
+        sTeacher = el('select', {}, options('No teacher yet', teachers, t => t.id, t => t.name));
+
+  root.append(
+    el('div', { class: 'two' },
+      section('Courses',
+        el('div', { class: 'row' }, courseName, el('button', { onclick: run(async () => {
+          await api('/api/courses', 'POST', { name: courseName.value }); toast('Course added'); refresh(); }) }, 'Add course')),
+        tbl(['Course', 'Students'], stats.map(s => [s.courseName, s.studentCount]), 'No courses yet.')),
+      section('Add subject',
+        el('div', { class: 'grid' }, field('Subject name', sName), field('Code (e.g. CS101)', sCode),
+          field('Course', sCourse), field('Teacher (optional)', sTeacher)),
+        el('div', { class: 'row' }, el('button', { onclick: run(async () => {
+          await api('/api/subjects', 'POST', { name: sName.value, code: sCode.value,
+            courseId: sCourse.value ? Number(sCourse.value) : null, teacherId: sTeacher.value ? Number(sTeacher.value) : null });
+          toast('Subject added'); refresh(); }) }, 'Add subject')))),
+    section('All subjects', tbl(['Code', 'Subject', 'Course', 'Teacher'],
+      subjects.map(s => [s.code, s.name, s.courseName, s.teacherName || '-']), 'No subjects yet.')));
+}
+
+// ---------- ADMIN: teachers ----------
+async function renderTeachers(root) {
+  const teachers = await api('/api/teachers');
+  const name = el('input'), email = el('input', { type: 'email' }), dept = el('input');
+  root.append(
+    section('Add teacher',
+      el('div', { class: 'grid' }, field('Name', name), field('Email', email), field('Department', dept)),
+      el('div', { class: 'row' }, el('button', { onclick: run(async () => {
+        await api('/api/teachers', 'POST', { name: name.value, email: email.value, department: dept.value || null });
+        toast('Teacher added'); refresh(); }) }, 'Add teacher'))),
+    section('Teachers', tbl(['Name', 'Email', 'Department', 'Action'],
+      teachers.map(t => [t.name, t.email, t.department || '-',
+        el('button', { class: 'danger small', onclick: run(async () => {
+          if (!confirm('Delete ' + t.name + '?')) return;
+          await api('/api/teachers/' + t.id, 'DELETE'); toast('Teacher deleted'); refresh(); }) }, 'Delete')]),
+      'No teachers yet.')));
+}
+
+// ---------- ADMIN: marks ----------
+async function renderMarks(root) {
+  const students = (await api('/api/students?size=100&sortBy=name')).content;
+  const pick = el('select', {}, options('Select student', students, s => s.id, s => `${s.name} (${s.courseName})`));
+  const area = el('div');
+
+  async function load() {
+    const id = pick.value;
+    if (!id) { area.replaceChildren(); return; }
+    const student = students.find(s => String(s.id) === id);
+    const [report, subjects] = await Promise.all([api('/api/marks/student/' + id), api('/api/subjects?courseId=' + student.courseId)]);
+    const subj = el('select', {}, options('Select subject', subjects, s => s.id, s => `${s.name} (${s.code})`));
+    const obtained = el('input', { type: 'number', min: 0 }), max = el('input', { type: 'number', min: 1, value: '100' });
+    area.replaceChildren(
+      el('div', { class: 'card' }, el('h2', {}, 'Add or update marks'),
+        subjects.length ? el('div', { class: 'grid' }, field('Subject', subj), field('Marks obtained', obtained), field('Maximum marks', max))
+                        : el('p', { class: 'muted' }, 'This course has no subjects yet. Add them in the Courses tab.'),
+        subjects.length ? el('div', { class: 'row' }, el('button', { onclick: run(async () => {
+          await api('/api/marks', 'POST', { studentId: Number(id), subjectId: subj.value ? Number(subj.value) : null,
+            marksObtained: obtained.value === '' ? null : Number(obtained.value), maxMarks: max.value ? Number(max.value) : null });
+          toast('Marks saved'); await load(); }) }, 'Save marks')) : ''),
+      el('div', { class: 'card' }, marksReport(report, async m => {
+        if (!confirm('Delete marks for ' + m.subjectName + '?')) return;
+        await api('/api/marks/' + m.id, 'DELETE'); toast('Marks deleted'); await load(); })));
+  }
+  pick.addEventListener('change', run(load));
+  root.append(section('Marks', field('Student', pick)), area);
+}
+
+// ---------- ADMIN: attendance ----------
+async function renderAttendance(root) {
+  const [courses, allStudents] = await Promise.all([api('/api/courses'), api('/api/students?size=100&sortBy=name')]);
+  const course = el('select', {}, options('Select course', courses, c => c.id, c => c.name));
+  const area = el('div');
+
+  course.addEventListener('change', run(async () => {
+    if (!course.value) { area.replaceChildren(); return; }
+    const [students, subjects] = await Promise.all([api(`/api/courses/${course.value}/students`), api('/api/subjects?courseId=' + course.value)]);
+    if (!students.length || !subjects.length) {
+      area.replaceChildren(el('p', { class: 'muted' }, 'This course needs at least one student and one subject.')); return;
+    }
+    const subj = el('select', {}, options('Select subject', subjects, s => s.id, s => `${s.name} (${s.code})`));
+    const date = el('input', { type: 'date', value: new Date().toISOString().slice(0, 10) });
+    const boxes = students.map(s => ({ s, box: el('input', { type: 'checkbox', checked: true }) }));
+    area.replaceChildren(
+      el('div', { class: 'grid' }, field('Subject', subj), field('Date', date)),
+      el('div', { class: 'checks' }, el('p', { class: 'muted' }, 'Tick the students who were present.'),
+        boxes.map(b => el('label', {}, b.box, b.s.name))),
+      el('div', { class: 'row' }, el('button', { onclick: run(async () => {
+        const r = await api('/api/attendance/bulk', 'POST', { subjectId: subj.value ? Number(subj.value) : null, date: date.value || null,
+          records: boxes.map(b => ({ studentId: b.s.id, present: b.box.checked })) });
+        toast(r.message); }) }, 'Save attendance')));
+  }));
+
+  const lowBox = el('div'), oneBox = el('div');
+  const pickStudent = el('select', {}, options('Select student', allStudents.content, s => s.id, s => `${s.name} (${s.courseName})`));
+  pickStudent.addEventListener('change', run(async () => {
+    oneBox.replaceChildren(pickStudent.value ? attendanceReport(await api('/api/attendance/student/' + pickStudent.value)) : '');
+  }));
+
+  root.append(
+    section('Mark attendance', field('Course', course), area),
+    el('div', { class: 'two' },
+      section('Check one student', field('Student', pickStudent), oneBox),
+      section('Low attendance (below 75%)',
+        el('button', { class: 'ghost', onclick: run(async () => {
+          const rows = await api('/api/attendance/low');
+          lowBox.replaceChildren(tbl(['Student', 'Classes', 'Attended', 'Percentage'],
+            rows.map(r => [r.studentName, r.totalClasses, r.attended, r.percentage.toFixed(2) + '%']), 'No student is below 75%.')); }) }, 'Show list'),
+        lowBox)));
+}
+
+// ---------- ADMIN: reports ----------
+async function renderReports(root) {
+  const [toppers, averages] = await Promise.all([api('/api/reports/toppers?limit=5'), api('/api/reports/subject-averages')]);
+  root.append(el('div', { class: 'two' },
+    section('Top 5 students', tbl(['#', 'Student', 'Course', 'Marks', 'Percentage'],
+      toppers.map((t, i) => [i + 1, t.studentName, t.courseName, `${t.totalObtained} / ${t.totalMax}`, t.percentage.toFixed(2) + '%']),
+      'No marks entered yet.')),
+    section('Average per subject', tbl(['Subject', 'Average', 'Students'],
+      averages.map(a => [a.subjectName, a.averagePercentage.toFixed(2) + '%', a.studentsCount]), 'No marks entered yet.'))));
+}
+
+// ---------- STUDENT views ----------
+async function renderMyMarks(root) {
+  const [profile, report] = await Promise.all([api('/api/students/me'), api('/api/marks/me')]);
+  root.append(section('My profile', el('p', {}, `${profile.name}, ${profile.courseName}, year ${profile.year}`, el('br'), profile.email)),
+              section('My marks', marksReport(report, null)));
+}
+async function renderMyAttendance(root) {
+  root.append(section('My attendance', attendanceReport(await api('/api/attendance/me'))));
+}
+
+// ---------- tabs ----------
+const TABS = {
+  ADMIN: [['students', 'Students', renderStudents], ['courses', 'Courses & subjects', renderCourses],
+          ['teachers', 'Teachers', renderTeachers], ['marks', 'Marks', renderMarks],
+          ['attendance', 'Attendance', renderAttendance], ['reports', 'Reports', renderReports]],
+  STUDENT: [['mymarks', 'My marks', renderMyMarks], ['myatt', 'My attendance', renderMyAttendance]]
+};
+
+async function showTab(name) {
+  state.tab = name;
+  const tabs = TABS[state.me.role];
+  const tab = tabs.find(t => t[0] === name) || tabs[0];
+  [...$('#nav').children].forEach(b => b.classList.toggle('active', b.dataset.tab === tab[0]));
+  const box = el('div', { style: 'display:grid;gap:18px' });
+  $('#content').replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
+  try { await tab[2](box); $('#content').replaceChildren(box); }
+  catch (e) { $('#content').replaceChildren(); toast(e.message, false); }
+}
+const refresh = () => showTab(state.tab);
+
+function start() {
+  if (!state.token || !state.me) { renderLogin(); return; }
+  const tabs = TABS[state.me.role];
+  $('#nav').hidden = false; $('#who').hidden = false;
+  $('#nav').replaceChildren(...tabs.map(([id, label]) => el('button', { 'data-tab': id, onclick: () => showTab(id) }, label)));
+  $('#who').replaceChildren(el('span', {}, `${state.me.username} (${state.me.role.toLowerCase()})`),
+    el('button', { class: 'ghost small', onclick: logout }, 'Log out'));
+  showTab(tabs[0][0]);
+}
+start();
+</script>
+</body>
+</html>
