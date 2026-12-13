@@ -3,7 +3,7 @@
 A full-stack web app to manage students, courses, teachers, subjects, marks and attendance, with **login and roles**.
 Built with **Java 17, Spring Boot 3, Spring Security (JWT), Spring Data JPA, MySQL** and a plain HTML/CSS/JavaScript frontend.
 
-> Learning project by **<YOUR NAME>** (IEM Kolkata).
+> Learning project by **<Shubham Singh>** (IEM Kolkata).
 
 ## Features
 **Security**
@@ -109,8 +109,7 @@ Open http://localhost:8080/swagger-ui/index.html, call `POST /api/auth/login`, c
 Create a MySQL database on a cloud service, then deploy this repo (it has a `Dockerfile`) on a platform like Render or Railway.
 Set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD` as environment variables.
 
-## Screenshots
-Add screenshots here after running the app: `![Students](screenshots/students.png)`
+
 
 ## Ideas to extend
 - Refresh tokens and a "change password" page
